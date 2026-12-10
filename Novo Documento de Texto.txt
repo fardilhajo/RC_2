@@ -1,0 +1,280 @@
+# EXP 1
+
+// no tux94
+
+ifconfig eth1 up
+ifconfig  eth1 172.16.90.254/24
+
+// no tux93
+
+ifconfig eth1 up
+ifconfig  eth1 172.16.90.1/24
+
+
+-----------------------
+
+ping 172.16.90.1 // No tux94 fazer ping ao tux93
+
+ping  172.16.90.254 // No tux93 fazer ping ao tux94
+
+route -n
+
+arp -a
+
+---------------------------
+
+// no tux93
+
+arp -d 172.16.90.254 // remover arp do tux94
+
+ping 172.16.90.254 // ping ao tux94
+
+--------------------------
+
+# EXP2
+
+// no tux92
+
+ifconfig eth1 up
+
+ifconfig eth1 172.16.91.1/24
+
+ifconfig
+
+--------------------------
+
+// na switch
+
+> /system reset-configuration
+> y
+
+Criar 2 bridges no switch
+
+> /interface bridge add name=bridge90
+> /interface bridge add name=bridge91
+
+Eliminar as portas às quais o Tux92, 93 e 94 estao ligados por defeito
+ 
+> /interface bridge port remove [find interface=ether12] 
+> /interface bridge port remove [find interface=ether13] 
+> /interface bridge port remove [find interface=ether14] 
+
+Adicionar as novas portas
+
+> /interface bridge port add bridge=bridge90 interface=ether13
+> /interface bridge port add bridge=bridge90 interface=ether14 
+> /interface bridge port add bridge=bridge91 interface=ether12
+
+Verificar que as portas foram adicionadas corretamente com o commando :
+
+> /interface bridge port print
+
+----------------------------
+
+// tux93
+
+ping 172.16.90.254 // ping ao tux94
+
+ping 172.16.91.1 // ping ao tux92 sem sucesso
+
+ping -b 172.16.90.255 // broadcast
+
+// tux92
+
+ping -b 172.16.91.255 // broadcast
+
+------------------------------
+
+# EXP 3
+
+// tux94
+
+ifconfig eth2 up
+ifconfig eth2 172.16.91.253/24
+
+// switch
+
+> /interface bridge port remove [find interface=ether24] 
+
+> /interface bridge port add bridge=bridge91 interface=ether24
+
+// tux94
+
+sysctl net.ipv4.ip_forward = 1
+
+sysctl net.ipv4.icmp_echo_ignore_broadcasts = 0
+
+------------------------------------------
+
+// tux92
+
+route add -net  172.16.90.0/24 gw 172.16.91.253
+
+// tux93
+
+route add -net  172.16.91.0/24 gw 172.16.90.254
+
+// todos os tux
+
+route -n
+
+---------------------------------------
+
+// tux93
+
+ping 172.16.90.254
+
+ping 172.16.91.253
+
+ping 172.16.91.1
+
+arp -d 172.16.90.254
+
+// tux92
+
+arp -d 172.16.91.253
+
+// tux94
+
+arp -d 172.16.91.1
+
+arp -d 172.16.90.1
+
+// tux93
+
+ping 172.16.91.1
+
+-------------------------
+
+# EXP 4
+
+// switch
+
+> /interface bridge port remove [find interface=ether8] 
+
+> /interface bridge port add bridge=bridge91 interface=ether8
+
+// router
+
+> /system reset-configuration
+
+> y
+
+> /ip address add address=172.16.1.91/24 interface=ether1
+
+> /ip address add address=172.16.91.254/24 interface=ether2
+
+> /ip route add dst-address=172.16.90.0/24 gateway=172.16.91.253
+
+// tux92
+
+route add -net 172.16.1.0/24 gw 172.16.91.254
+
+// tux93
+
+route add -net 172.16.1.0/24 gw 172.16.90.254
+
+// tux94
+
+route add -net 172.16.1.0/24 gw 172.16.91.254
+
+-------------------------------------------
+
+// tux93
+
+ping 172.16.90.254
+
+ping 172.16.91.253
+
+ping 172.16.91.1
+
+ping 172.16.91.254
+
+ping 172.16.1.91
+
+--------------------------
+
+// tux92
+
+sysctl net.ipv4.conf.eth1.accept_redirects = 0
+
+sysctl net.ipv4.conf.all.accept_redirects = 0
+
+route del -net 172.16.90.0 gw 172.16.91.253 netmask 255.255.255.0
+
+route add -net 172.16.90.0/24 gw 172.16.91.254
+
+ping 172.16.90.1
+
+traceroute 172.16.90.1
+
+route del -net 172.16.90.0 gw 172.16.91.254 netmask 255.255.255.0
+
+route add -net 172.16.90.0/24 gw 172.16.91.253
+
+traceroute 172.16.90.1
+
+sysctl net.ipv4.conf.eth1.accept_redirects = 1
+
+sysctl net.ipv4.conf.all.accept_redirects = 1
+
+route del -net 172.16.90.0 gw 172.16.91.253 netmask 255.255.255.0
+
+route add -net 172.16.90.0/24 gw 172.16.91.254
+
+ping 172.16.90.1
+
+-------------------------
+
+// tux93
+
+ping 172.16.1.10
+
+// router
+
+> /ip firewall nat disable 0
+
+// tux93
+
+ping 172.16.1.10 // sem sucesso
+
+// router
+
+> /ip firewall nat add chain=srcnat action=masquerade out-interface=ether1
+
+--------------------------
+
+# EXP 5
+
+// todos os tux
+
+nano /etc/resolv.conf
+
+Substituir o conteúdo do ficheiro por "nameserver 10.227.20.3"
+
+ping ftp.netlab.fe.up.pt
+
+---------------------------
+
+# EXP 6
+
+// tux93
+
+gcc -o download download.c
+
+./download ftp://rcom:rcom@ftp.netlab.fe.up.pt/pipe.txt
+
+----------------------------
+
+// tux92
+
+gcc -o download download.c
+
+// tux93
+
+./download ftp://rcom:rcom@ftp.netlab.fe.up.pt/files/crab.mp4
+
+// tux92
+
+./download ftp://rcom:rcom@ftp.netlab.fe.up.pt/files/crab.mp4 // a meio do download no tux93
+   
